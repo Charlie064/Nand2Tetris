@@ -23,18 +23,21 @@ class Emulator:
             
 
     def tick(self):
-        # read keyboard
-        keycode = self.keyboard.update()
-        # write to hardware keyboard
-        self.computer.memory.keyboard.set_key(keycode)
-
         # advance hardware
         self.clock.tick()
 
-    
+
+    def poll_input(self):
+        # read keyboard and write to hardware keyboard.
+        # Polled once per redraw rather than once per cycle -
+        # keyboard state doesn't need cycle-level accuracy and
+        # pygame.event.get() is comparatively expensive.
+        keycode = self.keyboard.update()
+        self.computer.memory.keyboard.set_key(keycode)
+
+
     def render(self):
         self.screen.draw_screen()
-        pygame.display.update()
 
 
 if __name__ == "__main__":
@@ -53,8 +56,8 @@ if __name__ == "__main__":
     )
     
     # Get file path to binary instructions and optionally assemble if not done.
-    input_path = "programs/fill_screen.asm"
-    output_path = "programs/fill_screen.hack" 
+    input_path = "programs/Pong.asm"
+    output_path = "programs/Pong.hack"
     assembler = Assembler()
 
     assembler.assemble(input_path, output_path) # Optional
