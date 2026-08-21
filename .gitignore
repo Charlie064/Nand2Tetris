@@ -1,5 +1,6 @@
 # Python virtual environment
 venv/
+.venv/
 
 # Bytecode / compiled files
 __pycache__/
