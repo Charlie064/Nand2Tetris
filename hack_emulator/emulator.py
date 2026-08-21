@@ -56,8 +56,8 @@ if __name__ == "__main__":
     )
     
     # Get file path to binary instructions and optionally assemble if not done.
-    input_path = "programs/Pong.asm"
-    output_path = "programs/Pong.hack"
+    input_path = "programs/keyboard_fill.asm"
+    output_path = "programs/keyboard_fill.hack"
     assembler = Assembler()
 
     assembler.assemble(input_path, output_path) # Optional
