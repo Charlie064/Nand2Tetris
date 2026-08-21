@@ -134,7 +134,7 @@ class AddN(Chip):
         a = bool_list_to_int(a)
         b = bool_list_to_int(b)
         python_sum = (a + b) % (1 << self.num_bits)
-        return int_to_bool_list(python_sum, self.num_inputs)
+        return int_to_bool_list(python_sum, self.num_bits)
     
 
 class Inc16(Chip):
