@@ -4,7 +4,7 @@ from .P1_elementary_logic_gates import *
 from .P1_multi_way_logic_gates import Mux4Way16
 from .P1_16bit_logic_gates import MuxN
 from .P2_Adding import ALU
-from .P3_sequential_chips import RegisterN, PC, RAMFast, RAM16K
+from .P3_sequential_chips import RegisterN, RegisterNFast, PC, RAMFast, RAM16K
 from .chip import *
 from .clock import Clock
 
@@ -30,8 +30,8 @@ class Computer(Chip):
         self.reset = [False]
 
         self.rom32k = ROM32K()
-        self.cpu = CPU()
-        self.memory = Memory()
+        self.cpu = CPU(fast=fast)
+        self.memory = Memory(fast=fast)
 
 
 
@@ -74,15 +74,15 @@ class CPU(Chip):
 
     """
 
-    def __init__(self, name=None, num_inputs=16 + 16 + 1, num_outputs=16 + 1 + 15 + 15, input_names = None, output_names=None):
+    def __init__(self, name=None, num_inputs=16 + 16 + 1, num_outputs=16 + 1 + 15 + 15, input_names = None, output_names=None, fast=False):
         input_names = input_names or [f"i_{i}" for i in range(16)] + [f"inM_{i}" for i in range(16)] + ["reset"]
         output_names = output_names or [f"outM_{i}" for i in range(16)] + ["WriteM"] + [f"addressM_{i}" for i in range(15)] + [f"PC_{i}" for i in range(15)]
 
         super().__init__(name, num_inputs, num_outputs, input_names, output_names)
         self.mux16 = MuxN(16)
-        self.a_reg = RegisterN(16)
-        self.d_reg = RegisterN(16)
-        self.pc = PC()
+        self.a_reg = RegisterNFast(16) if fast else RegisterN(16)
+        self.d_reg = RegisterNFast(16) if fast else RegisterN(16)
+        self.pc = PC(fast=fast)
         self.alu = ALU()
 
         self._and = And()
@@ -296,7 +296,7 @@ class CPU(Chip):
 
         load_pc = is_C_instruction and eq_or_lt_or_jmp_or_gt
         a_reg_output = self.a_reg.get_output()
-        self.pc.set_input(a_reg_output + [load_pc] + [True, self.reset])
+        self.pc.set_input_fast(a_reg_output + [load_pc] + [True, self.reset])
 
 
 
@@ -389,11 +389,12 @@ class Memory(Chip):
     SCREEN_BASE = RAM_SIZE
     KBD_ADDRESS = RAM_SIZE + SCREEN_SIZE  # single keyboard address
 
-    def __init__(self, name=None, num_inputs=16 + 15 + 1, num_outputs=16, input_names = None, output_names=None):
+    def __init__(self, name=None, num_inputs=16 + 15 + 1, num_outputs=16, input_names = None, output_names=None, fast=False):
         input_names = input_names or [f"in_{i}" for i in range(16)] + [f"address{i}" for i in range(15)] + ["load"]
         output_names = output_names or [f"out{i}" for i in range(16)]
         super().__init__(name, num_inputs, num_outputs, input_names, output_names)
 
+        self.fast = fast
         self.ram16k = RAMFast(14)
         self.screen = Screen()
         self.keyboard = Keyboard()
@@ -417,8 +418,11 @@ class Memory(Chip):
 
         sel = self.address[14]
 
-        # If address < 16384 (address < 2^14 = (address[14] == 1)): load ram                                                              
-        load_ram, load_screen = self.dmux.compute([sel, self.load])
+        # If address < 16384 (address < 2^14 = (address[14] == 1)): load ram
+        if self.fast:
+            load_ram, load_screen = self.dmux.fast_compute([self.load, sel])
+        else:
+            load_ram, load_screen = self.dmux.compute([sel, self.load])
         self.ram16k.set_input(self.input_val + self.address[:14] + [load_ram])
         self.screen.set_input(self.input_val + self.address[:13] + [load_screen])
 
@@ -438,7 +442,10 @@ class Memory(Chip):
         kbd_out = self.keyboard.get_output()
         outputs.extend(kbd_out)
 
-        inM = self.mux4way16.compute([sel0, sel1] + outputs)
+        if self.fast:
+            inM = self.mux4way16.fast_compute([sel0, sel1] + outputs)
+        else:
+            inM = self.mux4way16.compute([sel0, sel1] + outputs)
         return inM
 
 

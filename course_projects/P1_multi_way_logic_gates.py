@@ -60,7 +60,28 @@ class Mux4Way16(Chip):
         mux_0 = self.mux16.compute([s0] + inputs_1 + inputs_2)
         mux_1 = self.mux16.compute([s0] + inputs_3 + inputs_4)
         return self.mux16.compute([s1] + mux_0 + mux_1)
-    
+
+
+    def fast_compute(self, inputs):
+        """
+        Compute the Mux4Way16 selection using Python's native logic.
+
+        Args:
+            inputs (list[bool] | int): 2 sel + 16-inp/way * 4 way boolean inputs.
+
+        Returns:
+            list[bool]: Sixteen-element list containing the selected way.
+        """
+        inputs = self.input_handling(inputs, self.num_inputs, "(2 sel, 16-bit inputs per way * 4 ways)")
+        s0, s1 = inputs[:2]
+        inputs_1 = inputs[2:18]
+        inputs_2 = inputs[18:34]
+        inputs_3 = inputs[34:50]
+        inputs_4 = inputs[50:66]
+        mux_0 = self.mux16.fast_compute([s0] + inputs_1 + inputs_2)
+        mux_1 = self.mux16.fast_compute([s0] + inputs_3 + inputs_4)
+        return self.mux16.fast_compute([s1] + mux_0 + mux_1)
+
 
 class Mux8Way16(Chip):
     """Represents a 16-bit 8 input multiplexor."""

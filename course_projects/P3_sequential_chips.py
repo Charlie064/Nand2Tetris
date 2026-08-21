@@ -184,6 +184,65 @@ class RegisterN(Chip):
 
 
 
+class RegisterNFast(Chip):
+    """
+    Fast N-bit register with load control.
+
+    Same semantics as RegisterN, but stores its value directly instead of
+    walking a Bit -> Mux -> DFF gate tree on every cycle.
+
+    - Reads are combinational (no clock required).
+    - Writes occur on the next rising clock edge when load is asserted.
+    """
+
+    def __init__(self, num_bits=16, name=None, input_names=None, output_names=None):
+        self.num_bits = num_bits
+        num_inputs = num_bits + 1
+        num_outputs = num_bits
+        input_names = input_names or [f"in_{i}" for i in range(num_bits)] + ["load"]
+        output_names = output_names or [f"out_{i}" for i in range(num_bits)]
+
+        super().__init__(name, num_inputs, num_outputs, input_names, output_names)
+        self.value = [False] * num_bits
+        self.in_vals = [False] * num_bits
+        self.load = False
+
+
+    def set_input(self, inputs=None):
+        """
+        Set inputs and load signal.
+
+        Args:
+            inputs (list[bool]): [in_0, in_1, ..., in_{N-1}, load]
+        """
+        if inputs is not None:
+            inputs = self.input_handling(inputs, self.num_inputs, "(N-inputs, 1 load)")
+            self.in_vals = inputs[:-1]
+            self.load = inputs[-1]
+
+
+    def get_output(self):
+        """
+        Return current stored value of the register.
+
+        Returns:
+            list[bool]: N-bit output
+        """
+        return list(self.value)
+
+
+    def on_clock(self, clk):
+        """
+        Latch in_vals into value on a rising clock edge when load is asserted.
+
+        Args:
+            clk (bool | int): Current clock level.
+        """
+        if clk and self.load:
+            self.value = self.in_vals
+
+
+
 class RAM8(Chip):
     """
     8-word RAM with 16-bit words.
@@ -895,14 +954,15 @@ class PC(Chip):
     - State updates occur only on rising clock edges.
     """
 
-    def __init__(self, name=None, num_inputs=16 + 3, num_outputs=16, input_names = None, output_names=None):
+    def __init__(self, name=None, num_inputs=16 + 3, num_outputs=16, input_names = None, output_names=None, fast=False):
         input_names = input_names or [f"in_{i}" for i in range(16)] + ["load", "inc", "reset"]
         output_names = output_names or [f"out_{i}" for i in range(16)]
 
         super().__init__(name, num_inputs, num_outputs, input_names, output_names)
+        self.fast = fast
         self.mux16 = MuxN(16)
         self.increment = Inc16()
-        self.reg16 = RegisterN(16)
+        self.reg16 = RegisterNFast(16) if fast else RegisterN(16)
 
         self.in_val = [False]*16
         self.load = False
@@ -957,7 +1017,29 @@ class PC(Chip):
         reg_input = self.mux16.compute([self.reset] + load_mux_out + [0]*16)
 
         self.reg16.set_input(reg_input + [True])
-    
+
+
+    def set_input_fast(self, inputs=None):
+        """
+        Same as set_input, but using Python's native logic instead of
+        walking the gate-level Mux/Inc16 chain.
+        """
+        if inputs is not None:
+            inputs = self.input_handling(inputs, self.num_inputs, "(16 inputs, 1 load, 1 inc, 1 reset)")
+            self.in_val = inputs[0:16]
+            self.load = inputs[16]
+            self.inc = inputs[17]
+            self.reset = inputs[18]
+
+        output = self.get_output()
+        out_inc = self.increment.fast_compute(output)
+
+        inc_mux_out = self.mux16.fast_compute([self.inc] + output + out_inc)
+        load_mux_out = self.mux16.fast_compute([self.load] + inc_mux_out + self.in_val)
+        reg_input = self.mux16.fast_compute([self.reset] + load_mux_out + [0]*16)
+
+        self.reg16.set_input(reg_input + [True])
+
 
     def on_clock(self, clk):
         """
@@ -966,7 +1048,10 @@ class PC(Chip):
         Args:
             clk (bool | int): Current clock level
         """
-        self.set_input()
+        if self.fast:
+            self.set_input_fast()
+        else:
+            self.set_input()
         self.reg16.on_clock(clk)
 
 
