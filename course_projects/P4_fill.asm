@@ -34,7 +34,7 @@
 
         (WRITEWORD)
             // D = counter - 8192
-            @10
+            @8192
             D=A
             @counter
             D=M-D
