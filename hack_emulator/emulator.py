@@ -1,8 +1,8 @@
 import pygame
 
 # Interface
-from pygame_screen import PygameScreen
-from pygame_keyboard import PygameKeyboard
+from .pygame_screen import PygameScreen
+from .pygame_keyboard import PygameKeyboard
 
 # Hardware
 from course_projects.P5_hack_computer import *
