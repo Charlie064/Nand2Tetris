@@ -66,7 +66,7 @@ if __name__ == "__main__":
     emu.computer.rom32k.load_instructions(file_path=output_path)
 
 
-    cycles_per_redraw = 100
+    cycles_per_redraw = 5000
     import time
 
     while True:
@@ -77,6 +77,7 @@ if __name__ == "__main__":
         for _ in range(cycles_per_redraw):
             emu.tick()
 
+        emu.poll_input()
         emu.render()
 
         end = time.time()
